@@ -407,7 +407,7 @@
   }
 
   // Дефис внутри «дзынь-дзынь» настоящий, остальные только делят слово на слоги.
-  const syl = m => /^дзынь-$/i.test(m.s) && m.next !== 'ка,' && m.next !== 'ка!' ? m.s : m.s.replace(/-$/, '');
+  const syl = m => !m.s ? '' : /^дзынь-$/i.test(m.s) && m.next !== 'ка,' && m.next !== 'ка!' ? m.s : m.s.replace(/-$/, '');
 
   // ——— Дорожка ритма и песен ———
   function lane(c, spec, mode) {
@@ -463,7 +463,7 @@
         }
         if (song) {
           const nb = Math.min(song.bars.length - 1, Math.max(0, Math.floor(beat / 4)));
-          if (nb >> 1 !== bar) { bar = nb >> 1; lyr.innerHTML = mel.filter(m => m.bar >> 1 === bar).map(m => `<span data-b="${m.b}">${syl(m)}${/-$/.test(m.s) || !m.s ? '' : ' '}</span>`).join(''); }
+          if (nb >> 1 !== bar) { bar = nb >> 1; lyr.innerHTML = mel.filter(m => m.bar >> 1 === bar).map(m => `<span data-b="${m.b}">${syl(m)}${!m.s || /-$/.test(m.s) ? '' : ' '}</span>`).join(''); }
           $$('span', lyr).forEach(s => s.classList.toggle('sung', beat >= +s.dataset.b));
           const cur = [...ev].reverse().find(e => beat >= e.b - .6) || ev[0];
           $$('.nowch figure', c.act).forEach(f => f.classList.toggle('want', f.dataset.c === cur.chord));
