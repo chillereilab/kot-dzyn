@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Кот Дзынь и укулеле</title>
+<meta name="claude:search" content="Детская обучающая игра на русском: розовый кот со струнами на животе учит играть на укулеле с нуля. Карта из 14 островов с уроками, тюнер через микрофон, мини-игры на струны и ритм, аккорды C, Am, F, G7 и песни с караоке. Самоучитель укулеле, ukulele tutorial for kids.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0fa3b1">
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="listen.js"></script>
+<script src="content.js"></script>
+<script src="samples.js"></script>
+<script src="art.js"></script>
+<script src="audio.js"></script>
+<script>
+// Голос весит 3 МБ, поэтому грузится после первого экрана.
+window.voiceReady = new Promise(function (ok) { var s = document.createElement('script'); s.src = 'voice.js'; s.onload = s.onerror = ok; document.body.appendChild(s); });
+</script>
+<script src="app.js"></script>
+</body>
+</html>
