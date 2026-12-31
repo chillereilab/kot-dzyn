@@ -49,7 +49,7 @@
       for (let i = 0, b = 0; i < CREW.length; i++) { await pause(Math.max(0, (t0 + JINGLE[i][1] * spb - A.now()) * 1000)); if (over) return; $$('.crew i')[i].classList.add('in'); }
       await pause(1900); if (over) return; sky.party(true); joy(1800);
       const button = (html, cls, f) => { const x = document.createElement('button'); x.className = 'big ' + cls; x.innerHTML = html; x.onclick = f; $('.choice').append(x); };
-      button(`${Art.ui('play')} Играть`, '', async () => { hush(); A.say.rate = was; S.greet = true; if (nick() && !S.name) S.name = nick(); save(); if (back || S.done || S.place) return start(); await soundCheck(); map(); });
+      button(`${Art.ui('play')} Играть`, '', async () => { hush(); A.say.rate = was; S.greet = true; if (nick()) S.name = S.hello = nick(); save(); if (back || S.done || S.place) return start(); await soundCheck(); map(); });
       A.say.rate = 1; for (const id of ['ny_a', 'ny_b', 'ny_c']) { await say(id, $('.talk p')); if (over) return; joy(1200); await pause(350); if (over) return; }
       sky.party(false); at = 0; lead(); cats.forEach(x => { x.tabIndex = 0; });
       const tell = t => { const p = $('.talk p'); hush(); p.textContent = t; p.parentElement.classList.add('pop'); };
@@ -306,6 +306,9 @@
     if (b || document.hidden) return;
     const n = document.createElement('button'); n.id = 'unmute'; n.className = 'big'; n.innerHTML = `${Art.ui('play')} Включить звук`; n.onclick = () => { A.wake(); n.remove(); }; document.body.append(n);
   }, 1500);
-  if (S.greet || S.resume) start(); else greet();
+  // По ссылке с именем поздравление показываем, даже если в этом браузере уже играли.
+  const gift = () => nick() && nick() !== S.hello;
+  if (S.resume && Date.now() - S.resume.t < 120000 || S.greet && !gift()) start(); else greet();
+  addEventListener('hashchange', () => { if (gift()) greet(); });
   window.__v2 = { greet, get S() { return S; }, soundCheck, save, map, lesson, tuner, book, warm, plan, finish, catsDialog, wearDialog };
 })();
