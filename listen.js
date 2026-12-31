@@ -148,15 +148,38 @@
       for (const a of vs) for (const b of t) { let s = -a.cost - b.cost; for (let i = 0; i < b.v.length; i++) s += a.v[i] * b.v[i]; if (s > score) score = s; }
       return { name, score };
     }).sort((a, b) => b.score - a.score);
-    return { name: r[0].name, score: r[0].score, margin: r[0].score - r[1].score, all: r };
+    // Сила отдельных нот при лучшей настройке: по ней разводим аккорды, которые отличаются одной струной.
+    let top = -1, best = vs[0];
+    const own = T.find(x => x.name === r[0].name);
+    for (const a of vs) for (const b of own.t) { let s = -a.cost - b.cost; for (let i = 0; i < b.v.length; i++) s += a.v[i] * b.v[i]; if (s > top) { top = s; best = a; } }
+    const raw = semitones(sp, SHIFTS[vs.indexOf(best)]);
+    return { name: r[0].name, score: r[0].score, margin: r[0].score - r[1].score, all: r, amp: m => raw[m - LO] || 0, of: fr => { let top = -1; for (const w of [-1, 0, 1, 2, 3]) for (const low of [false, true]) { const v = unit(template(fr, w, low)), cost = w < 0 ? 0 : 0.03; for (const a of vs) { let s = -a.cost - cost; for (let i = 0; i < v.length; i++) s += a.v[i] * v[i]; if (s > top) top = s; } } return top; } };
   }
 
   // Аккорды, которые отличаются одной струной и легко сходят друг за друга.
   const TWINS = { G: ['Em', 'G7'], A: ['A7'] };
   // Тот ли это аккорд: нужный должен быть первым или почти вровень с первым. Удар вверх задевает не все струны, ему запас больше.
+  // Аккорды-близнецы отличаются одной струной. Если слышна нота соседа, которой в нужном аккорде нет, или нет своей, это не он.
+  const notesOf = id => CHORDS[id].map((f, i) => STRINGS[i].midi + f), sings = id => new Set(notesOf(id).flatMap(m => HARM.map(([h]) => m + h)));
+  function twin(r, id) {
+    if (!r.amp || !CHORDS[r.name] || r.name === id) return false;
+    const mine = notesOf(id), other = notesOf(r.name), d = [0, 1, 2, 3].filter(i => mine[i] !== other[i]); if (d.length !== 1) return false;
+    const x = mine[d[0]], y = other[d[0]], ref = mine.filter((m, i) => i !== d[0]).reduce((a, m) => a + r.amp(m), 0) / 3;
+    return (!sings(id).has(y) && r.amp(y) > ref * NEAR) || (!sings(r.name).has(x) && r.amp(x) < ref * FAR);
+  }
+  let NEAR = .45, FAR = .45;
   function fits(r, id, up) {
+    if (twin(r, id)) return false;
     const own = r.all.find(x => x.name === id).score;
     return own >= 0.5 && own >= r.score - (up ? 0.1 : (TWINS[r.name] || []).includes(id) ? 0.01 : 0.03);
+  }
+
+  // Проверка любого аккорда из справочника: нужный должен звучать не хуже всех соседей по списку и промахов на одну струну.
+  function matches(r, fr, list) {
+    const near = fr.flatMap((f, i) => [0, f - 1, f + 1].filter(x => x >= 0 && x !== f).map(x => fr.map((v, j) => j === i ? x : v))), same = x => x.every((v, i) => v === fr[i]);
+    const own = r.of(fr); if (own < .5) return false;
+    if ([...list, [0, 0, 0, 0]].some(x => !same(x) && r.of(x) >= own)) return false;
+    return !near.some(x => r.of(x) > own + 0.02);
   }
 
   // Перебор: какие из струн щипнули. Сравниваем спектр до и после щипка на высотах четырёх струн.
@@ -177,8 +200,8 @@
   }
 
   // Щипок возбуждает обертоны заново, поэтому виден в спектре, даже когда струны ещё звенят и общая громкость не растёт.
-  // Кадр: последние 4096 отсчётов и сколько из них новых. Ответ: давность удара в секундах или null.
-  function strikeDetector(sr, { delta = 0.14, min = 0.0025, gap = 0.17 } = {}) {
+  // Кадр: последние отсчёты и сколько из них новых. Ответ: давность удара в секундах или null.
+  function strikeDetector(sr, { delta = 0.14, min = 0.0025, gap = 0.2 } = {}) {
     const N = 1024, HOP = 512, LO = 6, HI = 128, BACK = 10, win = new Float32Array(N), rev = new Uint16Array(N), cs = new Float32Array(N / 2), sn = new Float32Array(N / 2), re = new Float32Array(N), im = new Float32Array(N);
     for (let i = 0; i < N; i++) { win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N); for (let b = 0; b < 10; b++) if (i >> b & 1) rev[i] |= 1 << (9 - b); }
     for (let i = 0; i < N / 2; i++) { cs[i] = Math.cos(2 * Math.PI * i / N); sn[i] = Math.sin(2 * Math.PI * i / N); }
@@ -213,6 +236,6 @@
       return age;
     };
   }
-  const api = { STRINGS, CHORDS, OTHERS, hz, centsBetween, rms, pitch, foldOctave, nearestString, chord, fits, plucked, strikeDetector };
+  const api = { STRINGS, CHORDS, OTHERS, hz, centsBetween, rms, pitch, foldOctave, nearestString, chord, fits, matches, plucked, strikeDetector };
   if (typeof module !== 'undefined') module.exports = api; else root.Listen = api;
 })(this);

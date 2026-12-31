@@ -84,7 +84,34 @@
     const t = when || now(), order = up ? [3, 2, 1, 0] : [0, 1, 2, 3];
     order.forEach((i, n) => pluck(L.STRINGS[i].midi + frets[i], t + n * .017, gain * (up ? .8 : 1), stopAfter));
   }
+  // Песня для прослушивания: отдельные записи на каждую ноту и немного звука комнаты. until: когда струну глушит следующая нота.
+  const rich = {}; let room = null, hall = null;
+  async function loadRich() {
+    for (let i = 0; !root.UKE && i < 50; i++) await nap(100);
+    if (root.UKE) await Promise.all(Object.entries(root.UKE).filter(([k]) => !rich[k]).map(async ([k, v]) => { rich[k] = await decode(v); }));
+  }
+  function echo() {
+    if (hall && hall.to === music) return hall;
+    if (!room || room.sampleRate !== ac.sampleRate) {
+      const n = Math.round(ac.sampleRate * .5); room = ac.createBuffer(1, n, ac.sampleRate); const d = room.getChannelData(0); let v = 0;
+      for (let i = Math.round(n * .024); i < n; i++) { v += .45 * (Math.random() * 2 - 1 - v); d[i] = v * Math.exp(-i / (ac.sampleRate * .11)); }
+    }
+    const send = ac.createGain(), conv = ac.createConvolver(); send.gain.value = .22; conv.buffer = room; send.connect(conv).connect(music); send.to = music; return hall = send;
+  }
+  function note(midi, when, gain, until) {
+    const all = Object.keys(rich); if (!ac || !all.length) return pluck(midi, when, gain);
+    const k = all.reduce((a, b) => Math.abs(b - midi) < Math.abs(a - midi) ? b : a), s = ac.createBufferSource(), g = ac.createGain(), t = Math.max(when - shift, ac.currentTime);
+    s.buffer = rich[k]; s.playbackRate.value = Math.pow(2, (midi - k) / 12); g.gain.setValueAtTime(gain, t); s.connect(g); g.connect(music); g.connect(echo()); s.start(t);
+    if (until) { const e = Math.max(t + .03, until - shift); g.gain.setValueAtTime(gain, e); g.gain.linearRampToValueAtTime(0, e + .05); s.stop(e + .06); }
+    noisy(t + shift + 1.3);
+  }
   const tap = (when = 0, gain = .5) => ac && buffer('body-tap', 1, when || now(), gain);
+  // Щелчок метронома: первая доля выше и громче.
+  function tick(when, first) {
+    if (!ac) return; const t = Math.max(when - shift, ac.currentTime), o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(first ? 1760 : 1175, t); o.frequency.exponentialRampToValueAtTime(first ? 1320 : 880, t + .04);
+    g.gain.setValueAtTime(first ? .9 : .5, t); g.gain.exponentialRampToValueAtTime(.001, t + .07); o.connect(g).connect(music); o.start(t); o.stop(t + .08);
+  }
   const chuck = (when = 0, gain = .6) => ac && buffer('chuck', 1, when || now(), gain, .16);
 
   // Кошачий голос для мелодии: пила через две форманты, «м-и-а-у».
@@ -121,7 +148,8 @@
     if (!ac) return;
     stopSay();
     const mine = {}; say.cur = mine;
-    if (!root.VOICE || !root.VOICE[id]) { await new Promise(r => setTimeout(r, 1500)); return; }
+    id = root.VOICE && !root.VOICE[id] && root.Content.VOICE_AS[id] || id;
+    if (!root.VOICE || !root.VOICE[id]) { await new Promise(r => { const t = setTimeout(r, Math.min(4200, 900 + 48 * (root.Content.SAY[id] || '').length)); voiceDone = () => { clearTimeout(t); r(); }; }); return; }
     const buf = voiceCache[id] || (voiceCache[id] = await decode(root.VOICE[id]));
     if (say.cur !== mine) return;
     const s = ac.createBufferSource();
@@ -182,11 +210,12 @@
     const t = performance.now();
     fast.getFloatTimeDomainData(fb);
     const level = L.rms(fb, 4096 - 900);
-    const age = det(fb, Math.round((ac.currentTime - heardAt) * ac.sampleRate)); heardAt = ac.currentTime;
+    long.getFloatTimeDomainData(lb); // длинный кадр: на слабом телефоне кадры редкие, удар между ними не теряется
+    const age = det(lb, Math.round((ac.currentTime - heardAt) * ac.sampleRate)); heardAt = ac.currentTime;
     mic.level = level;
     // Пока звучит сама игра, не слушаем: иначе кот услышит себя.
     if (now() < quietAt + .2) { noteDue = chordDue = 0; picked = null; verdict(null); return; }
-    if (age !== null) {
+    if (age !== null && now() - age > quietAt + .1) {
       if (struck !== null) { const from = now() - struck - .05, to = age + .015; verdict(from - to > .15 ? chordOf(from, to) : null); }
       plucks(); struck = picked = now() - age; strikeAt = t; noteDue = t + 130; chordDue = t + 350; emit('strike', struck);
     }
@@ -211,5 +240,5 @@
   ['click', 'touchend', 'keydown'].forEach(e => addEventListener(e, () => { if (ac) wake(); }, { capture: true, passive: true }));
   document.addEventListener('visibilitychange', () => document.hidden ? sleep() : wake());
 
-  root.Sound = { init, wake, alive, rebuild, now, pluck, strum, tap, chuck, meow, good, oops, fanfare, say, stopSay, stopMusic: () => { if (ac) { newMusic(); quietAt = Math.min(quietAt, now() + .15); } }, mic, micStart, micStop, listen, get ctx() { return ac; } };
+  root.Sound = { init, wake, alive, rebuild, now, pluck, strum, note, loadRich, tap, tick, chuck, meow, good, oops, fanfare, say, stopSay, stopMusic: () => { if (ac) { newMusic(); quietAt = Math.min(quietAt, now() + .15); } }, mic, micStart, micStop, listen, get ctx() { return ac; } };
 })(window);

@@ -73,21 +73,25 @@
         if (!how || !await c.micOn()) await c.say('noears');
       }
       await c.zoom();
-      for (const i of [0, 1, 2, 3]) {
+      for (let i = 0; i < 4;) {
         c.want(i); c.say('p' + i); let far = 0, warned = 0;
-        await new Promise(done => {
+        const played = await new Promise(done => {
           let off = () => {}, over = false;
-          const ok = () => { if (over) return; over = true; off(); c.foot.innerHTML = ''; wobble(i); joy(600); setTimeout(done, 750); };
+          const end = v => { over = true; off(); c.foot.innerHTML = ''; return v; };
+          const ok = () => { if (over) return; end(); wobble(i); joy(600); setTimeout(done, 750, true); };
+          const offer = () => { if (!over && !$('.fix', c.foot)) c.button(`${Art.ui('fork')} Настроить`, () => done(end(false)), 'fix'); };
           c.foot.innerHTML = ''; c.button(`${Art.ui('check')} Сыграла!`, ok, A.mic.state === 'on' ? 'quiet' : '');
           off = A.listen((type, f) => {
             if (type !== 'note') return;
             const g = i === 0 ? L.foldOctave(f, L.hz(L.STRINGS[0].midi)) : f, n = L.nearestString(g), cents = L.centsBetween(g, L.hz(L.STRINGS[i].midi));
             if (Math.abs(cents) < 110) return ok();
-            if (Math.abs(n.cents) < 110) { wobble(n.index); if (++warned % 2) c.say('other'); } else if (++far % 3 === 0) c.say('tune');
+            if (Math.abs(n.cents) < 110) { wobble(n.index); if (++warned % 2) c.say('other'); } else if (++far % 3 === 0) { c.say('tune'); offer(); }
           });
           c.on(off);
           c.strings(k => { if (k === i) ok(); });
         });
+        if (played) { i++; continue; }
+        hush(); await STEPS.tuner(c, { why: false, force: true }); c.layout('strings', { near: false }); await c.zoom();
       }
       c.want(-1); joy(1600); A.fanfare(); await c.wait(900); await c.say('real_ok'); return true;
     },
@@ -136,10 +140,11 @@
           let k = 0, over = false;
           const note = i => {
             if (over) return;
-            if (i !== seq[k]) { over = true; miss++; $$('.dots i', c.el)[k].className = 'no'; return done(false); }
+            if (i !== seq[k]) { over = true; c.want(-1); miss++; $$('.dots i', c.el)[k].className = 'no'; return done(false); }
             $$('.dots i', c.el)[k].className = 'yes'; $$('.dots i', c.el)[k].style.background = Art.COL[i];
-            if (++k === seq.length) { over = true; done(true); }
+            if (++k === seq.length) { over = true; c.want(-1); done(true); } else if (miss > 1) c.want(seq[k]);
           };
+          if (miss > 1) c.want(seq[0]);
           c.strings(note, true);
         });
         c.strings(null);
@@ -188,13 +193,13 @@
     { t: 'song' },
   ];
 
-  function start(el, { cat, wear, steps = LESSON, from, onExit, onDone, remember, progress = () => {}, gold = () => {}, name = () => '', songs = () => [], known = () => true, learn = () => {} }) {
+  function start(el, { cat, wear, steps = LESSON, gentle = false, from, onExit, onDone, remember, progress = () => {}, gold = () => {}, name = () => '', songs = () => [], known = () => true, learn = () => {}, tuned = () => false, store = () => undefined }) {
     const clean = []; let local = [];
     const tidy = () => { local.splice(0).forEach(f => f()); }; let offStrings = () => {}, offMic = () => {};
     el.innerHTML = `<div class="bg"></div><div class="lesson"><header><button class="round" id="out" aria-label="Выйти из урока">${Art.ui('close')}</button><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><button class="round" id="ear">${Art.ui('mic')}</button></header>
       <div class="scene"><div class="who"></div><div class="talk"><p role="status"></p></div><div class="panel"></div></div><footer></footer></div>`;
     const c = {
-      el, cat, wear, gold, name, songs, dead: false, foot: $('footer', el),
+      el, cat, wear, gentle, gold, name, songs, tuned, store, dead: false, foot: $('footer', el),
       on: f => clean.push(f),
       local: f => local.push(f),
       wait: ms => new Promise(r => setTimeout(() => { if (!c.dead) r(); }, ms)),
@@ -233,7 +238,7 @@
       async meet(ids) {
         const fresh = [...new Set(ids)].filter(id => !known(id)); if (!fresh.length) return;
         c.layout('whiskers'); await c.say('c_new');
-        for (const id of fresh) { await STEPS.chord(c, { t: 'chord', id, n: 2, skip: true }); if (c.dead) return; learn(id); await c.wait(250); }
+        for (const id of fresh) { await STEPS.chord(c, { t: 'chord', id, skip: true }); if (c.dead) return; learn(id); await c.wait(250); }
       },
       remember: (on = true) => remember(on ? at : null),
       zoom() {
