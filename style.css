@@ -555,3 +555,5 @@ h2.ch{text-align:center;text-wrap:balance}
 @media (max-width:480px){.lesson:has(.songcard) footer{flex-wrap:nowrap;gap:6px}.lesson:has(.songcard) footer .big{font-size:16px;padding-inline:9px;gap:4px;white-space:nowrap}.lesson:has(.songcard) footer .ui{width:20px;height:20px}}
 @media (max-width:380px){.lesson:has(.songcard) footer .big{font-size:15px;padding-inline:8px}.lesson:has(.songcard) footer .ui{display:none}.words p{font-size:18px}}
 .tempo button{padding-inline:2px}@media (max-width:480px){.tempo b{font-size:16px}}
+#again{position:fixed;z-index:2;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));width:60px;height:60px}#again svg{width:44px;height:44px;animation:none}
+@media (max-height:500px) and (orientation:landscape){#again{width:48px;height:48px}#again svg{width:35px;height:35px}}
